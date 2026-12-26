@@ -1,49 +1,34 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 
 export const THEMES = ['light', 'dark', 'midnight', 'warm'];
-const STORAGE_KEY = 'theme';
 const DEFAULT_THEME = 'light';
 
-const ThemeContext = createContext({
-  theme: DEFAULT_THEME,
-  setTheme: () => {},
-  themes: THEMES,
-});
+// <html data-theme> is the single source of truth. The inline script in
+// layout.js sets it before first paint, and React follows it from there.
+const getTheme = () => document.documentElement.getAttribute('data-theme') || DEFAULT_THEME;
+
+function subscribe(onChange) {
+  const observer = new MutationObserver(onChange);
+  observer.observe(document.documentElement, { attributeFilter: ['data-theme'] });
+  return () => observer.disconnect();
+}
+
+function setTheme(next) {
+  if (!THEMES.includes(next)) return;
+  document.documentElement.setAttribute('data-theme', next);
+  try {
+    window.localStorage.setItem('theme', next);
+  } catch {
+    // Storage is blocked: the theme still applies until the page is closed.
+  }
+}
+
+const ThemeContext = createContext({ theme: DEFAULT_THEME, setTheme, themes: THEMES });
 
 export function ThemeProvider({ children }) {
-  const [theme, setThemeState] = useState(DEFAULT_THEME);
-
-  // Sync React state from whatever the no-flash inline script already applied
-  // to <html data-theme>. Falls back to localStorage, then to "light".
-  useEffect(() => {
-    let stored = null;
-    try {
-      stored = window.localStorage.getItem(STORAGE_KEY);
-    } catch {
-      // localStorage unavailable (private mode / sandbox) — ignore.
-    }
-    const initial =
-      stored && THEMES.includes(stored)
-        ? stored
-        : document.documentElement.getAttribute('data-theme') || DEFAULT_THEME;
-
-    setThemeState(initial);
-    document.documentElement.setAttribute('data-theme', initial);
-  }, []);
-
-  function setTheme(next) {
-    if (!THEMES.includes(next)) return;
-    setThemeState(next);
-    document.documentElement.setAttribute('data-theme', next);
-    try {
-      window.localStorage.setItem(STORAGE_KEY, next);
-    } catch {
-      // Persistence best-effort only.
-    }
-  }
-
+  const theme = useSyncExternalStore(subscribe, getTheme, () => DEFAULT_THEME);
   return (
     <ThemeContext.Provider value={{ theme, setTheme, themes: THEMES }}>
       {children}

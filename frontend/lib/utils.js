@@ -1,3 +1,7 @@
+export const CATEGORIES = ['Relationships', 'Work', 'School', 'Life', 'Funny'];
+export const MAX_CONFESSION_LENGTH = 500;
+export const MAX_BIO_LENGTH = 200;
+
 const MOOD_EMOJI = {
   happy: '😊',
   sad: '😢',
@@ -7,6 +11,5 @@ const MOOD_EMOJI = {
 };
 
 export function moodEmoji(mood) {
-  if (!mood) return '';
   return MOOD_EMOJI[mood] || '';
 }

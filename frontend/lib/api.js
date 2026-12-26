@@ -1,56 +1,34 @@
-import { getToken } from './auth';
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL;
-
-async function handle(res) {
-  if (!res.ok) {
-    let message = `Request failed: ${res.status}`;
-    try {
-      const body = await res.json();
-      if (body?.error) message = body.error;
-    } catch {
-      // body wasn't JSON — keep generic message
-    }
-    throw new Error(message);
-  }
-  return res.json();
+async function request(path, options) {
+  const res = await fetch(path, { cache: 'no-store', ...options });
+  const body = await res.json().catch(() => null);
+  if (!res.ok) throw new Error(body?.error || `Request failed: ${res.status}`);
+  return body;
 }
 
-function authHeaders() {
-  const token = getToken();
-  return token ? { Authorization: `Bearer ${token}` } : {};
+const sendJson = (method, data) => ({
+  method,
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(data),
+});
+
+// Confessions
+export const getAllConfessions = () => request('/api/confessions');
+export const getConfessionById = (id) => request(`/api/confessions/${encodeURIComponent(id)}`);
+export const createConfession = (data) => request('/api/confessions', sendJson('POST', data));
+export const deleteConfession = (id) =>
+  request(`/api/confessions/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
+// Account
+export const signInWithGoogle = (data) => request('/api/auth/google', sendJson('POST', data));
+export const logout = () => request('/api/auth/logout', { method: 'POST' });
+export const getCurrentUser = async () => (await request('/api/me')).user;
+export const updateMyProfile = async (data) => (await request('/api/me', sendJson('PATCH', data))).user;
+export async function uploadMyAvatar(file) {
+  const body = new FormData();
+  body.append('avatar', file);
+  return request('/api/me/avatar', { method: 'POST', body });
 }
 
-async function authedFetch(path, options = {}) {
-  const headers = {
-    ...(options.headers || {}),
-    ...authHeaders(),
-  };
-  return fetch(`${API_URL}${path}`, { ...options, headers });
-}
-
-export async function getAllConfessions() {
-  const res = await authedFetch('/api/confessions', { cache: 'no-store' });
-  return handle(res);
-}
-
-export async function getConfessionById(id) {
-  const res = await authedFetch(`/api/confessions/${id}`, { cache: 'no-store' });
-  return handle(res);
-}
-
-export async function createConfession({ content, category }) {
-  const res = await authedFetch('/api/confessions', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content, category }),
-  });
-  return handle(res);
-}
-
-export async function deleteConfession(id) {
-  const res = await authedFetch(`/api/confessions/${id}`, {
-    method: 'DELETE',
-  });
-  return handle(res);
-}
+// Public profiles
+export const getPublicProfile = async (username) =>
+  (await request(`/api/users/${encodeURIComponent(username)}`)).user;

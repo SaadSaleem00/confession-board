@@ -3,14 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import {
-  getCurrentUser,
-  updateMyProfile,
-  changeMyPassword,
-  uploadMyAvatar,
-} from '../../lib/auth';
-
-const BIO_MAX = 200;
+import { getCurrentUser, updateMyProfile, uploadMyAvatar } from '../../lib/api';
+import { MAX_BIO_LENGTH } from '../../lib/utils';
 
 function Placeholder({ username }) {
   const letter = (username || '?').charAt(0).toUpperCase();
@@ -34,15 +28,7 @@ export default function SettingsPage() {
   const [profileMsg, setProfileMsg] = useState(null);
   const [profileErr, setProfileErr] = useState(null);
 
-  // Section B — password fields
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [pwSaving, setPwSaving] = useState(false);
-  const [pwMsg, setPwMsg] = useState(null);
-  const [pwErr, setPwErr] = useState(null);
-
-  // Section C — avatar
+  // Section B — avatar
   const [selectedFile, setSelectedFile] = useState(null);
   const [previewUrl, setPreviewUrl] = useState(null);
   const [avatarSaving, setAvatarSaving] = useState(false);
@@ -52,7 +38,7 @@ export default function SettingsPage() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const me = await getCurrentUser();
+      const me = await getCurrentUser().catch(() => null);
       if (cancelled) return;
       if (!me) {
         router.push('/login');
@@ -67,16 +53,6 @@ export default function SettingsPage() {
       cancelled = true;
     };
   }, [router]);
-
-  useEffect(() => {
-    if (!selectedFile) {
-      setPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(selectedFile);
-    setPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [selectedFile]);
 
   async function handleProfileSubmit(e) {
     e.preventDefault();
@@ -104,35 +80,17 @@ export default function SettingsPage() {
     }
   }
 
-  async function handlePasswordSubmit(e) {
-    e.preventDefault();
-    setPwMsg(null);
-    setPwErr(null);
-
-    if (newPassword !== confirmPassword) {
-      setPwErr('New password and confirmation do not match.');
-      return;
-    }
-
-    setPwSaving(true);
-    try {
-      await changeMyPassword({ currentPassword, newPassword });
-      setPwMsg('Password changed successfully.');
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-    } catch (err) {
-      setPwErr(err.message);
-    } finally {
-      setPwSaving(false);
-    }
+  function choosePicture(file) {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(file);
+    setPreviewUrl(file ? URL.createObjectURL(file) : null);
   }
 
   function handleFileChange(e) {
     const file = e.target.files?.[0] || null;
     setAvatarMsg(null);
     setAvatarErr(null);
-    setSelectedFile(file);
+    choosePicture(file);
   }
 
   async function handleAvatarUpload(e) {
@@ -145,9 +103,9 @@ export default function SettingsPage() {
     setAvatarErr(null);
     setAvatarSaving(true);
     try {
-      const { profile_picture_url } = await uploadMyAvatar(selectedFile);
-      setUser((prev) => ({ ...prev, profile_picture_url }));
-      setSelectedFile(null);
+      const { avatar_url } = await uploadMyAvatar(selectedFile);
+      setUser((prev) => ({ ...prev, avatar_url }));
+      choosePicture(null);
       setAvatarMsg('Profile picture updated.');
     } catch (err) {
       setAvatarErr(err.message);
@@ -192,12 +150,12 @@ export default function SettingsPage() {
             <label className="label">Bio</label>
             <textarea
               value={bio}
-              onChange={(e) => setBio(e.target.value.slice(0, BIO_MAX))}
+              onChange={(e) => setBio(e.target.value.slice(0, MAX_BIO_LENGTH))}
               rows={3}
               className="input-field resize-y"
             />
             <p className="mt-1 text-right text-xs text-text-muted">
-              {bio.length}/{BIO_MAX}
+              {bio.length}/{MAX_BIO_LENGTH}
             </p>
           </div>
 
@@ -210,53 +168,7 @@ export default function SettingsPage() {
         </form>
       </section>
 
-      {/* Section B — Change password */}
-      <section className="card mb-6 p-6">
-        <h2 className="mb-4 text-lg font-semibold">Change password</h2>
-        <form onSubmit={handlePasswordSubmit} className="space-y-4">
-          <div>
-            <label className="label">Current password</label>
-            <input
-              type="password"
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              required
-              className="input-field"
-            />
-          </div>
-          <div>
-            <label className="label">New password</label>
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              minLength={6}
-              className="input-field"
-            />
-          </div>
-          <div>
-            <label className="label">Confirm new password</label>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              minLength={6}
-              className="input-field"
-            />
-          </div>
-
-          {pwErr && <p className="alert-error">{pwErr}</p>}
-          {pwMsg && <p className="alert-success">{pwMsg}</p>}
-
-          <button type="submit" disabled={pwSaving} className="btn-primary">
-            {pwSaving ? 'Changing…' : 'Change password'}
-          </button>
-        </form>
-      </section>
-
-      {/* Section C — Profile picture */}
+      {/* Section B — Profile picture */}
       <section className="card mb-6 p-6">
         <h2 className="mb-4 text-lg font-semibold">Profile picture</h2>
         <form onSubmit={handleAvatarUpload} className="space-y-4">
@@ -268,10 +180,10 @@ export default function SettingsPage() {
                 alt="Preview"
                 className="h-24 w-24 rounded-full object-cover ring-2 ring-accent"
               />
-            ) : user.profile_picture_url ? (
+            ) : user.avatar_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
-                src={user.profile_picture_url}
+                src={user.avatar_url}
                 alt="Current avatar"
                 className="h-24 w-24 rounded-full object-cover ring-2 ring-border"
               />

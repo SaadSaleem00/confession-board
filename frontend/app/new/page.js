@@ -4,8 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { createConfession } from '../../lib/api';
-
-const CATEGORIES = ['Relationships', 'Work', 'School', 'Life', 'Funny'];
+import { CATEGORIES, MAX_CONFESSION_LENGTH } from '../../lib/utils';
 
 export default function NewConfessionPage() {
   const router = useRouter();
@@ -49,12 +48,13 @@ export default function NewConfessionPage() {
             value={content}
             onChange={(e) => setContent(e.target.value)}
             required
+            maxLength={MAX_CONFESSION_LENGTH}
             rows={6}
             placeholder="Spill it…"
             className="input-field resize-y"
           />
           <p className="mt-1 text-right text-xs text-text-muted">
-            {content.length}/500
+            {content.length}/{MAX_CONFESSION_LENGTH}
           </p>
         </div>
 

@@ -2,14 +2,14 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getCurrentUser, logout } from '../lib/auth';
+import { getCurrentUser, logout } from '../lib/api';
 
 function AvatarCircle({ user }) {
-  if (user.profile_picture_url) {
+  if (user.avatar_url) {
     return (
       // eslint-disable-next-line @next/next/no-img-element
       <img
-        src={user.profile_picture_url}
+        src={user.avatar_url}
         alt={`${user.username}'s avatar`}
         className="h-7 w-7 rounded-full object-cover ring-1 ring-border"
       />
@@ -44,8 +44,8 @@ export default function AuthStatus() {
     };
   }, []);
 
-  function handleLogout() {
-    logout();
+  async function handleLogout() {
+    await logout().catch(() => {});
     window.location.reload();
   }
 
@@ -76,13 +76,8 @@ export default function AuthStatus() {
   }
 
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <Link href="/login" className="muted-link">
-        Login
-      </Link>
-      <Link href="/register" className="btn-primary">
-        Register
-      </Link>
-    </div>
+    <Link href="/login" className="btn-primary">
+      Log in
+    </Link>
   );
 }

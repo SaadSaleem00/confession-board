@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import { getPublicProfile, getCurrentUser } from '../../../lib/auth';
+import { getPublicProfile, getCurrentUser } from '../../../lib/api';
 
 function formatDate(iso) {
   if (!iso) return '';
@@ -99,7 +99,7 @@ export default function ProfilePage() {
     );
   }
 
-  const isOwnProfile = me && profile && me.id === profile.id;
+  const isOwnProfile = me && profile && me.username === profile.username;
 
   return (
     <main className="mx-auto w-full max-w-xl px-4 py-10">
@@ -115,10 +115,10 @@ export default function ProfilePage() {
       </header>
 
       <section className="card flex flex-col items-center gap-5 p-7 text-center sm:flex-row sm:items-start sm:text-left">
-        {profile.profile_picture_url ? (
+        {profile.avatar_url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={profile.profile_picture_url}
+            src={profile.avatar_url}
             alt={`${profile.username}'s avatar`}
             className="h-24 w-24 shrink-0 rounded-full object-cover ring-2 ring-border"
           />

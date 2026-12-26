@@ -24,21 +24,11 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  async function load() {
-    setLoading(true);
-    setError(null);
-    try {
-      const data = await getAllConfessions();
-      setConfessions(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
   useEffect(() => {
-    load();
+    getAllConfessions()
+      .then(setConfessions)
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
   }, []);
 
   async function handleDelete(id) {
