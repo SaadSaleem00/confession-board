@@ -9,7 +9,8 @@ An anonymous confession wall, styled after the place people wrote confessions lo
 ## Features
 
 - Anonymous posting with generated names, in a choice of four pens
-- AI moderation and mood detection
+- Two-step moderation: a blocked words list, then AI that reads the meaning
+- AI mood detection
 - Sign-in with Google or GitHub, with sessions in httpOnly cookies
 - Public profiles with a bio and avatar
 - Category filters, four wall colors, and a plain lettering option for easier reading

@@ -75,7 +75,7 @@ export default function Composer({ onPosted }) {
           {error && (
             <p className="notice" role="alert">
               {FLAGGED.test(error)
-                ? `This can't go on the wall. ${error.replace(FLAGGED, '')}`
+                ? `This can't go on the wall: ${error.replace(FLAGGED, '')}`
                 : error}
             </p>
           )}

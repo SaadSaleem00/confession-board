@@ -3,7 +3,10 @@ import { reviewPost } from '../../../lib/server/ai';
 import { COLUMNS, anonymousUsername, getPage } from '../../../lib/server/confessions';
 import { HttpError, rateLimit, readJson, route } from '../../../lib/server/http';
 import { db, getUserId } from '../../../lib/server/supabase';
+import { MESSAGES, findBlockedWord } from '../../../lib/server/rules';
 import { cleanText } from '../../../lib/server/text';
+
+const flagged = (reason) => new HttpError(400, `Your confession was flagged: ${reason}`);
 
 // The same answer goes to every visitor, so the CDN can hold it for 10 seconds.
 // However many people are reading, the database sees a few queries a minute.
@@ -32,12 +35,19 @@ export const POST = route(async (request) => {
 
   if (!PENS.includes(pen)) throw new HttpError(400, `Pen must be one of: ${PENS.join(', ')}`);
 
+  // First the blocked words, which are instant and free. This comes before the
+  // rate limit so rewording a post doesn't use up someone's tries.
+  const blocked = findBlockedWord(text);
+  if (blocked) throw flagged(`${MESSAGES[blocked.reason]} Change "${blocked.word}" and try again.`);
+
   await rateLimit(request, 'post', 5, 60);
 
+  // Then the AI, which understands what the words mean together.
   const review = await reviewPost(text);
-  if (!review.safe) {
-    throw new HttpError(400, `Your confession was flagged: ${review.reason || 'it breaks the rules'}`);
+  if (!review) {
+    throw new HttpError(503, "We couldn't check your post just now, so it isn't up yet. Try again in a minute.");
   }
+  if (review.verdict !== 'ok') throw flagged(`${MESSAGES[review.verdict]} Reword it and try again.`);
 
   const { data, error } = await db
     .from('confessions')
