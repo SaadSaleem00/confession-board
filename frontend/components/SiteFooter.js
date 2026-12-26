@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useSyncExternalStore } from 'react';
 
 const WALLS = [
@@ -66,6 +67,7 @@ export default function SiteFooter() {
             />
             Plain lettering, easier to read
           </label>
+          <Link href="/privacy" className="flex min-h-11 items-center font-semibold underline underline-offset-4">Privacy</Link>
         </div>
       </div>
       <div className="floor" aria-hidden="true" />
