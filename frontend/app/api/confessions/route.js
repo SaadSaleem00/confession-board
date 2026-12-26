@@ -1,24 +1,24 @@
-import { CATEGORIES, MAX_CONFESSION_LENGTH } from '../../../lib/utils';
+import { CATEGORIES, MAX_CONFESSION_LENGTH, PENS } from '../../../lib/utils';
 import { reviewPost } from '../../../lib/server/ai';
-import { COLUMNS, anonymousUsername, toPublic } from '../../../lib/server/confessions';
+import { COLUMNS, anonymousUsername, getPage } from '../../../lib/server/confessions';
 import { HttpError, rateLimit, readJson, route } from '../../../lib/server/http';
 import { db, getUserId } from '../../../lib/server/supabase';
 import { cleanText } from '../../../lib/server/text';
 
-export const GET = route(async () => {
-  const viewerId = await getUserId();
-  const { data, error } = await db
-    .from('confessions')
-    .select(COLUMNS)
-    .order('created_at', { ascending: false })
-    .limit(100);
-  if (error) throw error;
+// The same answer goes to every visitor, so the CDN can hold it for 10 seconds.
+// However many people are reading, the database sees a few queries a minute.
+export const GET = route(async (request) => {
+  const params = new URL(request.url).searchParams;
+  const page = await getPage({ category: params.get('category'), cursor: params.get('cursor') });
+  if (!page) throw new HttpError(400, 'Invalid page');
 
-  return Response.json(data.map((row) => toPublic(row, viewerId)));
+  return Response.json(page, {
+    headers: { 'Cache-Control': 'public, max-age=0, s-maxage=10, stale-while-revalidate=30' },
+  });
 });
 
 export const POST = route(async (request) => {
-  const { content, category } = await readJson(request);
+  const { content, category, pen = 'biro' } = await readJson(request);
 
   if (typeof content !== 'string') throw new HttpError(400, 'Content is required');
   const text = cleanText(content);
@@ -30,6 +30,8 @@ export const POST = route(async (request) => {
     throw new HttpError(400, `Category must be one of: ${CATEGORIES.join(', ')}`);
   }
 
+  if (!PENS.includes(pen)) throw new HttpError(400, `Pen must be one of: ${PENS.join(', ')}`);
+
   await rateLimit(request, 'post', 5, 60);
 
   const review = await reviewPost(text);
@@ -37,19 +39,19 @@ export const POST = route(async (request) => {
     throw new HttpError(400, `Your confession was flagged: ${review.reason || 'it breaks the rules'}`);
   }
 
-  const viewerId = await getUserId();
   const { data, error } = await db
     .from('confessions')
     .insert({
       content: text,
       category: category || null,
+      pen,
       mood: review.mood,
       anonymous_username: anonymousUsername(),
-      user_id: viewerId,
+      user_id: await getUserId(),
     })
     .select(COLUMNS)
     .single();
   if (error) throw error;
 
-  return Response.json(toPublic(data, viewerId), { status: 201 });
+  return Response.json(data, { status: 201 });
 });

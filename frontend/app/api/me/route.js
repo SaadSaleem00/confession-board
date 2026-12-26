@@ -1,17 +1,31 @@
+import { cookies } from 'next/headers';
 import { MAX_BIO_LENGTH } from '../../../lib/utils';
 import { HttpError, rateLimit, readJson, route } from '../../../lib/server/http';
-import { db, getUserId } from '../../../lib/server/supabase';
+import { db, getUserId, setSignedInHint } from '../../../lib/server/supabase';
 import { cleanText } from '../../../lib/server/text';
 
 const COLUMNS = 'username, bio, avatar_url, created_at';
 
+// The visitor's profile, plus the ids of their own posts so the page knows
+// where to offer "Delete". Only ever sent to the author.
 export const GET = route(async () => {
   const userId = await getUserId();
-  if (!userId) return Response.json({ user: null });
+  setSignedInHint(await cookies(), Boolean(userId));
+  if (!userId) return Response.json({ user: null, posts: [] });
 
-  const { data, error } = await db.from('profiles').select(COLUMNS).eq('id', userId).maybeSingle();
-  if (error) throw error;
-  return Response.json({ user: data });
+  const [profile, posts] = await Promise.all([
+    db.from('profiles').select(COLUMNS).eq('id', userId).maybeSingle(),
+    db
+      .from('confessions')
+      .select('id')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(500),
+  ]);
+  if (profile.error) throw profile.error;
+  if (posts.error) throw posts.error;
+
+  return Response.json({ user: profile.data, posts: posts.data.map((post) => post.id) });
 });
 
 export const PATCH = route(async (request) => {

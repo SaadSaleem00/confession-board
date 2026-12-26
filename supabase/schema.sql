@@ -26,7 +26,18 @@ create table if not exists public.confessions (
   created_at         timestamptz not null default now()
 );
 
-create index if not exists confessions_created_at_idx on public.confessions (created_at desc);
+-- Which pen the author picked. Only changes how the note looks.
+alter table public.confessions
+  add column if not exists pen text not null default 'biro'
+  check (pen in ('biro', 'marker', 'lipstick', 'pencil'));
+
+-- The wall is read in pages, newest first. These indexes let Postgres jump
+-- straight to any page, however many confessions there are.
+drop index if exists public.confessions_created_at_idx;
+create index if not exists confessions_page_idx
+  on public.confessions (created_at desc, id desc);
+create index if not exists confessions_category_page_idx
+  on public.confessions (category, created_at desc, id desc);
 create index if not exists confessions_user_id_idx on public.confessions (user_id);
 
 create table if not exists public.rate_limits (

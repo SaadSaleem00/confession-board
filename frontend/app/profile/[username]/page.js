@@ -1,143 +1,33 @@
-'use client';
+import { notFound } from 'next/navigation';
+import Avatar from '../../../components/Avatar';
+import EditProfileLink from '../../../components/EditProfileLink';
+import { getProfile } from '../../../lib/server/profiles';
 
-import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { getPublicProfile, getCurrentUser } from '../../../lib/api';
-
-function formatDate(iso) {
-  if (!iso) return '';
-  try {
-    return new Date(iso).toLocaleDateString(undefined, {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric',
-    });
-  } catch {
-    return iso;
-  }
+export async function generateMetadata({ params }) {
+  return { title: (await params).username };
 }
 
-function Placeholder({ username, size = 'w-24 h-24 text-3xl' }) {
-  const letter = (username || '?').charAt(0).toUpperCase();
-  return (
-    <div
-      className={`${size} flex items-center justify-center rounded-full bg-accent font-semibold text-accent-text`}
-    >
-      {letter}
-    </div>
-  );
-}
+export default async function ProfilePage({ params }) {
+  const profile = await getProfile((await params).username);
+  if (!profile) notFound();
 
-export default function ProfilePage() {
-  const params = useParams();
-  const username = params?.username;
-
-  const [profile, setProfile] = useState(null);
-  const [me, setMe] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [notFound, setNotFound] = useState(false);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setLoading(true);
-      setError(null);
-      setNotFound(false);
-      try {
-        const [profileData, currentUser] = await Promise.all([
-          getPublicProfile(username),
-          getCurrentUser().catch(() => null),
-        ]);
-        if (cancelled) return;
-        setProfile(profileData);
-        setMe(currentUser);
-      } catch (err) {
-        if (cancelled) return;
-        if (/not found/i.test(err.message)) {
-          setNotFound(true);
-        } else {
-          setError(err.message);
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [username]);
-
-  if (loading) {
-    return (
-      <main className="mx-auto w-full max-w-xl px-4 py-10">
-        <p className="text-text-muted">Loading…</p>
-      </main>
-    );
-  }
-
-  if (notFound) {
-    return (
-      <main className="mx-auto w-full max-w-xl px-4 py-10">
-        <h1 className="mb-2 text-2xl font-bold">User not found</h1>
-        <p className="mb-4 text-text-muted">
-          No user named &quot;{username}&quot; exists.
-        </p>
-        <Link href="/" className="app-link">
-          ← Back to homepage
-        </Link>
-      </main>
-    );
-  }
-
-  if (error) {
-    return (
-      <main className="mx-auto w-full max-w-xl px-4 py-10">
-        <p className="alert-error">{error}</p>
-      </main>
-    );
-  }
-
-  const isOwnProfile = me && profile && me.username === profile.username;
+  const joined = new Date(profile.created_at).toLocaleDateString('en', {
+    year: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  });
 
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <Link href="/" className="muted-link text-sm">
-          ← Back
-        </Link>
-        {isOwnProfile && (
-          <Link href="/settings" className="app-link text-sm">
-            Edit profile
-          </Link>
-        )}
-      </header>
-
-      <section className="card flex flex-col items-center gap-5 p-7 text-center sm:flex-row sm:items-start sm:text-left">
-        {profile.avatar_url ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={profile.avatar_url}
-            alt={`${profile.username}'s avatar`}
-            className="h-24 w-24 shrink-0 rounded-full object-cover ring-2 ring-border"
-          />
-        ) : (
-          <Placeholder username={profile.username} />
-        )}
-
-        <div className="flex-1">
-          <h1 className="text-2xl font-bold">{profile.username}</h1>
-          <p className="mt-0.5 text-xs text-text-muted">
-            Member since {formatDate(profile.created_at)}
-          </p>
-          {profile.bio ? (
-            <p className="mt-3 whitespace-pre-wrap text-text">{profile.bio}</p>
-          ) : (
-            <p className="mt-3 text-sm italic text-text-muted">No bio yet.</p>
-          )}
+    <main className="page flex flex-col gap-8 py-12 sm:flex-row sm:py-16">
+      <Avatar user={profile} size={168} />
+      <div className="min-w-0 max-w-2xl">
+        <h1 className="break-words text-4xl font-bold leading-tight">{profile.username}</h1>
+        <p className="mt-1 text-quiet">Here since {joined}</p>
+        <div data-pen="biro" className="mt-5">
+          <p className="hand">{profile.bio || 'Has nothing to say about themselves.'}</p>
         </div>
-      </section>
+        <EditProfileLink username={profile.username} />
+      </div>
     </main>
   );
 }

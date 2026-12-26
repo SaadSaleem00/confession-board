@@ -2,218 +2,136 @@
 
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import Link from 'next/link';
-import { getCurrentUser, updateMyProfile, uploadMyAvatar } from '../../lib/api';
+import Avatar from '../../components/Avatar';
+import { useSession } from '../../components/SessionProvider';
+import { updateMyProfile, uploadMyAvatar } from '../../lib/api';
 import { MAX_BIO_LENGTH } from '../../lib/utils';
 
-function Placeholder({ username }) {
-  const letter = (username || '?').charAt(0).toUpperCase();
+function Result({ result }) {
+  if (!result) return null;
+  return result.error ? (
+    <p className="notice" role="alert">{result.error}</p>
+  ) : (
+    <p className="notice notice-ok" role="status">{result.ok}</p>
+  );
+}
+
+function ProfileForm({ user, setUser }) {
+  const [username, setUsername] = useState(user.username);
+  const [bio, setBio] = useState(user.bio);
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState(null);
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setSaving(true);
+    setResult(null);
+    try {
+      setUser(await updateMyProfile({ username, bio }));
+      setResult({ ok: 'Changes saved.' });
+    } catch (err) {
+      setResult({ error: err.message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div className="flex h-24 w-24 items-center justify-center rounded-full bg-accent text-3xl font-semibold text-accent-text">
-      {letter}
+    <form onSubmit={handleSubmit} className="grid max-w-xl flex-1 gap-5">
+      <div>
+        <label htmlFor="username" className="font-semibold">Username</label>
+        <p id="username-hint" className="mb-2 text-quiet">3 to 20 letters, numbers, or underscores.</p>
+        <input
+          id="username"
+          className="field"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          aria-describedby="username-hint"
+          pattern="[A-Za-z0-9_]{3,20}"
+          autoComplete="off"
+          required
+        />
+      </div>
+      <div>
+        <label htmlFor="bio" className="font-semibold">Bio</label>
+        <p id="bio-hint" className="mb-2 text-quiet">{MAX_BIO_LENGTH - bio.length} characters left.</p>
+        <textarea
+          id="bio"
+          className="field"
+          rows={4}
+          value={bio}
+          onChange={(e) => setBio(e.target.value)}
+          aria-describedby="bio-hint"
+          maxLength={MAX_BIO_LENGTH}
+        />
+      </div>
+      <Result result={result} />
+      <button type="submit" className="button justify-self-start" disabled={saving}>
+        {saving ? 'Saving…' : 'Save changes'}
+      </button>
+    </form>
+  );
+}
+
+function PictureForm({ user, setUser }) {
+  const [saving, setSaving] = useState(false);
+  const [result, setResult] = useState(null);
+
+  async function handleFile(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setSaving(true);
+    setResult(null);
+    try {
+      const { avatar_url } = await uploadMyAvatar(file);
+      setUser({ ...user, avatar_url });
+      setResult({ ok: 'Picture changed.' });
+    } catch (err) {
+      setResult({ error: err.message });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="grid content-start justify-items-start gap-4 md:w-60">
+      <Avatar user={user} size={168} />
+      <label className="button relative has-[:focus-visible]:outline-3 has-[:focus-visible]:outline-offset-3">
+        <input
+          type="file"
+          accept="image/jpeg,image/png,image/webp"
+          className="sr-only"
+          disabled={saving}
+          onChange={handleFile}
+        />
+        {saving ? 'Uploading…' : 'Change picture'}
+      </label>
+      <p className="text-quiet">JPG, PNG, or WebP, up to 2 MB.</p>
+      <Result result={result} />
     </div>
   );
 }
 
 export default function SettingsPage() {
   const router = useRouter();
-
-  const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(true);
-
-  // Section A — profile fields
-  const [username, setUsername] = useState('');
-  const [bio, setBio] = useState('');
-  const [profileSaving, setProfileSaving] = useState(false);
-  const [profileMsg, setProfileMsg] = useState(null);
-  const [profileErr, setProfileErr] = useState(null);
-
-  // Section B — avatar
-  const [selectedFile, setSelectedFile] = useState(null);
-  const [previewUrl, setPreviewUrl] = useState(null);
-  const [avatarSaving, setAvatarSaving] = useState(false);
-  const [avatarMsg, setAvatarMsg] = useState(null);
-  const [avatarErr, setAvatarErr] = useState(null);
+  const { user, ready, setUser } = useSession();
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const me = await getCurrentUser().catch(() => null);
-      if (cancelled) return;
-      if (!me) {
-        router.push('/login');
-        return;
-      }
-      setUser(me);
-      setUsername(me.username || '');
-      setBio(me.bio || '');
-      setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [router]);
-
-  async function handleProfileSubmit(e) {
-    e.preventDefault();
-    setProfileMsg(null);
-    setProfileErr(null);
-    setProfileSaving(true);
-    try {
-      const updates = {};
-      if (username !== user.username) updates.username = username;
-      if (bio !== (user.bio || '')) updates.bio = bio;
-
-      if (Object.keys(updates).length === 0) {
-        setProfileMsg('No changes to save.');
-        setProfileSaving(false);
-        return;
-      }
-
-      const updated = await updateMyProfile(updates);
-      setUser(updated);
-      setProfileMsg('Profile updated.');
-    } catch (err) {
-      setProfileErr(err.message);
-    } finally {
-      setProfileSaving(false);
-    }
-  }
-
-  function choosePicture(file) {
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    setSelectedFile(file);
-    setPreviewUrl(file ? URL.createObjectURL(file) : null);
-  }
-
-  function handleFileChange(e) {
-    const file = e.target.files?.[0] || null;
-    setAvatarMsg(null);
-    setAvatarErr(null);
-    choosePicture(file);
-  }
-
-  async function handleAvatarUpload(e) {
-    e.preventDefault();
-    if (!selectedFile) {
-      setAvatarErr('Choose a file first.');
-      return;
-    }
-    setAvatarMsg(null);
-    setAvatarErr(null);
-    setAvatarSaving(true);
-    try {
-      const { avatar_url } = await uploadMyAvatar(selectedFile);
-      setUser((prev) => ({ ...prev, avatar_url }));
-      choosePicture(null);
-      setAvatarMsg('Profile picture updated.');
-    } catch (err) {
-      setAvatarErr(err.message);
-    } finally {
-      setAvatarSaving(false);
-    }
-  }
-
-  if (loading) {
-    return (
-      <main className="mx-auto w-full max-w-xl px-4 py-10">
-        <p className="text-text-muted">Loading…</p>
-      </main>
-    );
-  }
+    if (ready && !user) router.replace('/login');
+  }, [ready, user, router]);
 
   return (
-    <main className="mx-auto w-full max-w-xl px-4 py-10">
-      <header className="mb-6 flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Settings</h1>
-        <Link href="/" className="muted-link text-sm">
-          ← Back
-        </Link>
-      </header>
-
-      {/* Section A — Edit profile */}
-      <section className="card mb-6 p-6">
-        <h2 className="mb-4 text-lg font-semibold">Edit profile</h2>
-        <form onSubmit={handleProfileSubmit} className="space-y-4">
-          <div>
-            <label className="label">Username</label>
-            <input
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              required
-              className="input-field"
-            />
-          </div>
-
-          <div>
-            <label className="label">Bio</label>
-            <textarea
-              value={bio}
-              onChange={(e) => setBio(e.target.value.slice(0, MAX_BIO_LENGTH))}
-              rows={3}
-              className="input-field resize-y"
-            />
-            <p className="mt-1 text-right text-xs text-text-muted">
-              {bio.length}/{MAX_BIO_LENGTH}
-            </p>
-          </div>
-
-          {profileErr && <p className="alert-error">{profileErr}</p>}
-          {profileMsg && <p className="alert-success">{profileMsg}</p>}
-
-          <button type="submit" disabled={profileSaving} className="btn-primary">
-            {profileSaving ? 'Saving…' : 'Save'}
-          </button>
-        </form>
-      </section>
-
-      {/* Section B — Profile picture */}
-      <section className="card mb-6 p-6">
-        <h2 className="mb-4 text-lg font-semibold">Profile picture</h2>
-        <form onSubmit={handleAvatarUpload} className="space-y-4">
-          <div className="flex items-center gap-5">
-            {previewUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={previewUrl}
-                alt="Preview"
-                className="h-24 w-24 rounded-full object-cover ring-2 ring-accent"
-              />
-            ) : user.avatar_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={user.avatar_url}
-                alt="Current avatar"
-                className="h-24 w-24 rounded-full object-cover ring-2 ring-border"
-              />
-            ) : (
-              <Placeholder username={user.username} />
-            )}
-
-            <div className="flex-1">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleFileChange}
-                className="block w-full text-sm text-text-muted file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-border file:bg-transparent file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-text hover:file:bg-border/40"
-              />
-              <p className="mt-1.5 text-xs text-text-muted">JPG, PNG, or WebP. Max 2MB.</p>
-            </div>
-          </div>
-
-          {avatarErr && <p className="alert-error">{avatarErr}</p>}
-          {avatarMsg && <p className="alert-success">{avatarMsg}</p>}
-
-          <button
-            type="submit"
-            disabled={avatarSaving || !selectedFile}
-            className="btn-primary"
-          >
-            {avatarSaving ? 'Uploading…' : 'Upload'}
-          </button>
-        </form>
-      </section>
+    <main className="page py-12 sm:py-16">
+      <h1 className="text-4xl font-bold">Settings</h1>
+      {user ? (
+        <div className="mt-8 flex flex-col gap-12 md:flex-row">
+          <PictureForm user={user} setUser={setUser} />
+          <ProfileForm user={user} setUser={setUser} />
+        </div>
+      ) : (
+        <p className="mt-8">Loading your profile…</p>
+      )}
     </main>
   );
 }

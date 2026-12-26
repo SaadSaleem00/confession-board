@@ -1,56 +1,39 @@
-import { Inter, Sora } from "next/font/google";
-import "./globals.css";
-import { ThemeProvider } from "../components/ThemeProvider";
+import { Barlow_Semi_Condensed, Caveat_Brush, Permanent_Marker, Reenie_Beanie, Shadows_Into_Light_Two } from 'next/font/google';
+import './globals.css';
+import SessionProvider from '../components/SessionProvider';
+import SiteFooter from '../components/SiteFooter';
+import SiteHeader from '../components/SiteHeader';
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-});
-
-const sora = Sora({
-  variable: "--font-sora",
-  subsets: ["latin"],
-  weight: ["600", "700"],
-  display: "swap",
-});
+// Signs are set in Barlow, which is based on California road signs. Every
+// other face is somebody's handwriting.
+const sign = Barlow_Semi_Condensed({ variable: '--font-sign', subsets: ['latin'], weight: ['500', '600', '700'] });
+const biro = Reenie_Beanie({ variable: '--font-biro', subsets: ['latin'], weight: '400' });
+const marker = Permanent_Marker({ variable: '--font-marker', subsets: ['latin'], weight: '400' });
+const lipstick = Caveat_Brush({ variable: '--font-lipstick', subsets: ['latin'], weight: '400' });
+const pencil = Shadows_Into_Light_Two({ variable: '--font-pencil', subsets: ['latin'], weight: '400' });
+const fonts = [sign, biro, marker, lipstick, pencil].map((font) => font.variable).join(' ');
 
 export const metadata = {
-  title: "Confession Board",
-  description: "Anonymous confessions, posted by silent foxes.",
+  title: { default: 'Confession Board', template: '%s | Confession Board' },
+  description: 'A wall where anyone can write a confession without signing it.',
 };
 
-// Runs before first paint to apply the saved theme, preventing a flash of the
-// wrong theme. Static, developer-authored string (no user input) — not an XSS
-// vector. Falls back to "light" if nothing is stored or storage is blocked.
-const themeInitScript = `
-(function () {
-  try {
-    var t = localStorage.getItem('theme');
-    var allowed = ['light', 'dark', 'midnight', 'warm'];
-    document.documentElement.setAttribute(
-      'data-theme',
-      allowed.indexOf(t) !== -1 ? t : 'light'
-    );
-  } catch (e) {
-    document.documentElement.setAttribute('data-theme', 'light');
-  }
-})();
-`;
+// Applies the visitor's saved wall before the first paint, so the colour never
+// flashes. This is a fixed string with no user input in it.
+const applySavedWall = `try{for(var k of['wall','lettering']){var v=localStorage.getItem(k);if(/^[a-z]+$/.test(v))document.documentElement.dataset[k]=v}}catch(e){}`;
 
 export default function RootLayout({ children }) {
   return (
-    <html
-      lang="en"
-      data-theme="light"
-      className={`${inter.variable} ${sora.variable} h-full antialiased`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className={fonts} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
+        <script dangerouslySetInnerHTML={{ __html: applySavedWall }} />
       </head>
-      <body className="min-h-full bg-bg text-text">
-        <ThemeProvider>{children}</ThemeProvider>
+      <body>
+        <SessionProvider>
+          <SiteHeader />
+          {children}
+          <SiteFooter />
+        </SessionProvider>
       </body>
     </html>
   );

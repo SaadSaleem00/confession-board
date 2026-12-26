@@ -1,6 +1,6 @@
 # Confession Board
 
-An anonymous confession platform where people can share what's on their mind, without attaching their name to it. Posts get a generated identity such as `SilentFox42`, and AI checks each one for moderation and detects its mood.
+An anonymous confession wall, styled after the place people wrote confessions long before the internet: a tiled bathroom wall. Pick a pen, write on the tiles, and leave under a made-up name such as `SilentFox42`. AI checks each post and detects its mood.
 
 > **Status: work in progress.** The core platform is built, and development is ongoing.
 
@@ -8,18 +8,19 @@ An anonymous confession platform where people can share what's on their mind, wi
 
 ## Features
 
-- Anonymous posting with generated usernames
+- Anonymous posting with generated names, in a choice of four pens
 - AI moderation and mood detection
 - Sign-in with Google or GitHub, with sessions in httpOnly cookies
 - Public profiles with a bio and avatar
-- Categories, plus four color themes
+- Category filters, four wall colors, and a plain lettering option for easier reading
+- Cached feed with cursor-based paging
 - Rate limiting, input sanitizing, and upload validation
 
 ## Architecture
 
 ```mermaid
 flowchart LR
-    Browser["Browser"] --> App["Next.js app and API routes"]
+    Browser["Browser"] --> Cache["CDN cache"] --> App["Next.js app and API routes"]
     App --> Auth["Supabase Auth: Google and GitHub"]
     App --> DB[("Supabase Postgres")]
     App --> Storage["Supabase Storage"]

@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Script from 'next/script';
 import { signInWithGoogle } from '../lib/api';
+import { useSession } from './SessionProvider';
 
 const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -11,6 +12,7 @@ const toHex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0'
 // stolen token can't be replayed.
 export default function GoogleButton() {
   const router = useRouter();
+  const { refresh } = useSession();
   const container = useRef(null);
   const [error, setError] = useState(null);
 
@@ -25,6 +27,7 @@ export default function GoogleButton() {
         setError(null);
         try {
           await signInWithGoogle({ credential, nonce });
+          await refresh();
           router.push('/');
         } catch (err) {
           setError(err.message);
@@ -49,7 +52,7 @@ export default function GoogleButton() {
         onError={() => setError('Could not load Google sign-in. Check your connection or ad blocker.')}
       />
       <div ref={container} className="flex min-h-11 justify-center" />
-      {error && <p className="alert-error">{error}</p>}
+      {error && <p className="notice" role="alert">{error}</p>}
     </>
   );
 }
