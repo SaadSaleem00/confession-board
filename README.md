@@ -1,5 +1,7 @@
 # Confession Board
 
+**Live site:** https://confession-board-two.vercel.app
+
 An anonymous confession wall, styled after the place people wrote confessions long before the internet: a tiled bathroom wall. Pick a pen, write on the tiles, and leave under a made-up name such as `SilentFox42`. AI checks each post and detects its mood.
 
 > **Status: work in progress.** The core platform is built, and development is ongoing.
